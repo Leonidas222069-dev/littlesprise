@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>給長官的大驚喜小公開？！</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Hiragino Sans", "Microsoft JhengHei", sans-serif;
+    background: #faf8f5;
+    color: #333;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 20px 12px 40px;
+  }
+  h1 {
+    font-size: 22px;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 6px;
+    line-height: 1.35;
+  }
+  .subtitle {
+    font-size: 15px;
+    color: #777;
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  #board {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 3px;
+    width: min(92vw, 400px);
+    height: min(92vw, 400px);
+    background: #e8e4df;
+    border-radius: 10px;
+    padding: 3px;
+    touch-action: none;
+    position: relative;
+  }
+  .tile {
+    background-image: url("puzzle-image.jpg");
+    background-size: 400% 400%;
+    background-repeat: no-repeat;
+    border-radius: 4px;
+    cursor: pointer;
+  }
+  .tile.empty {
+    background: transparent;
+    cursor: default;
+  }
+  .controls {
+    margin-top: 20px;
+  }
+  button {
+    background: #222;
+    color: white;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 24px;
+    font-size: 15px;
+    cursor: pointer;
+    font-weight: 500;
+  }
+  button:active {
+    opacity: 0.75;
+  }
+  #message {
+    display: none;
+    margin-top: 28px;
+    background: white;
+    padding: 22px 20px;
+    border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.07);
+    max-width: 400px;
+    width: 92%;
+    line-height: 1.75;
+    font-size: 15.5px;
+    white-space: pre-line;
+  }
+  #message h2 {
+    font-size: 17px;
+    margin-bottom: 12px;
+    text-align: center;
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+
+<h1>給長官的大驚喜小公開？！</h1>
+<p class="subtitle">禮拜五的驚喜是什麼呢？OAO</p>
+
+<div id="board"></div>
+
+<div class="controls">
+  <button id="shuffleBtn">重新打亂</button>
+</div>
+
+<div id="message">
+恭喜長官完成！我是一隻正在準備聖誕驚喜的大狗狗 主人有猜到這個小驚喜是甚麼嗎汪汪
+</div>
+
+<script>
+const SIZE = 4;
+const boardEl = document.getElementById("board");
+const shuffleBtn = document.getElementById("shuffleBtn");
+const messageEl = document.getElementById("message");
+
+// order[i] = the original tile number that is currently at position i
+// 15 is the empty space
+let order = [];
+
+function initOrder() {
+  order = Array.from({ length: 16 }, (_, i) => i);
+}
+
+function render() {
+  boardEl.innerHTML = "";
+  for (let i = 0; i < 16; i++) {
+    const tileNum = order[i];
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    if (tileNum === 15) {
+      tile.classList.add("empty");
+    } else {
+      const row = Math.floor(tileNum / SIZE);
+      const col = tileNum % SIZE;
+      tile.style.backgroundPosition = `${(col / 3) * 100}% ${(row / 3) * 100}%`;
+    }
+    tile.dataset.pos = i;
+    boardEl.appendChild(tile);
+  }
+}
+
+function getPos(index) {
+  return { r: Math.floor(index / SIZE), c: index % SIZE };
+}
+
+function isAdjacent(a, b) {
+  const A = getPos(a);
+  const B = getPos(b);
+  return Math.abs(A.r - B.r) + Math.abs(A.c - B.c) === 1;
+}
+
+function tryMove(pos) {
+  const emptyPos = order.indexOf(15);
+  if (pos === emptyPos) return;
+  if (!isAdjacent(pos, emptyPos)) return;
+
+  // Swap
+  [order[pos], order[emptyPos]] = [order[emptyPos], order[pos]];
+  render();
+  if (checkWin()) {
+    setTimeout(showWin, 300);
+  }
+}
+
+function checkWin() {
+  return order.every((val, idx) => val === idx);
+}
+
+function showWin() {
+  messageEl.style.display = "block";
+  messageEl.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function shuffle() {
+  messageEl.style.display = "none";
+  initOrder();
+
+  // Do many random valid moves so it stays solvable
+  let emptyPos = 15;
+  for (let i = 0; i < 250; i++) {
+    const possible = [];
+    const { r, c } = getPos(emptyPos);
+    [[-1,0],[1,0],[0,-1],[0,1]].forEach(([dr, dc]) => {
+      const nr = r + dr, nc = c + dc;
+      if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE) {
+        possible.push(nr * SIZE + nc);
+      }
+    });
+    const movePos = possible[Math.floor(Math.random() * possible.length)];
+    [order[emptyPos], order[movePos]] = [order[movePos], order[emptyPos]];
+    emptyPos = movePos;
+  }
+  render();
+}
+
+// Events
+boardEl.addEventListener("click", (e) => {
+  const tile = e.target.closest(".tile");
+  if (!tile) return;
+  const pos = parseInt(tile.dataset.pos);
+  tryMove(pos);
+});
+
+// Better touch handling for iPhone
+let touchStartPos = null;
+boardEl.addEventListener("touchstart", (e) => {
+  const tile = e.target.closest(".tile");
+  if (!tile) return;
+  touchStartPos = parseInt(tile.dataset.pos);
+  e.preventDefault();
+}, { passive: false });
+
+boardEl.addEventListener("touchend", (e) => {
+  if (touchStartPos === null) return;
+  tryMove(touchStartPos);
+  touchStartPos = null;
+});
+
+shuffleBtn.addEventListener("click", shuffle);
+
+// Start
+initOrder();
+shuffle();
+</script>
+</body>
+</html>
